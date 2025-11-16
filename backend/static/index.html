@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora IVA Chile</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in {
+            animation: fade-in 0.5s ease-out;
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(147, 51, 234, 0.3); }
+            50% { box-shadow: 0 0 30px rgba(147, 51, 234, 0.6); }
+        }
+        .pulse-glow {
+            animation: pulse-glow 2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-purple-400 via-purple-500 to-blue-500 min-h-screen">
+    <div id="app" class="container mx-auto px-4 py-8">
+        <div class="max-w-5xl mx-auto">
+            <!-- Header -->
+            <div class="text-center mb-8 fade-in">
+                <h1 class="text-5xl font-bold text-white mb-3 drop-shadow-lg">
+                    🧮 Calculadora IVA Chile
+                </h1>
+                <p class="text-xl text-purple-100">
+                    Calcula el IVA chileno (19%) sobre montos ingresados
+                </p>
+            </div>
+
+            <!-- Card Principal -->
+            <div class="bg-white rounded-2xl shadow-2xl p-8 mb-8 fade-in pulse-glow">
+                <h2 class="text-2xl font-bold text-purple-700 mb-6 flex items-center">
+                    <span class="bg-purple-500 text-white rounded-full w-8 h-8 flex items-center justify-center mr-3">💰</span>
+                    Realizar Cálculo
+                </h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <label class="block text-gray-700 font-semibold mb-2">Monto Neto ($)</label>
+                        <input 
+                            v-model.number="montoNeto" 
+                            type="number" 
+                            step="0.01"
+                            class="w-full px-4 py-3 border-2 border-purple-300 rounded-lg focus:outline-none focus:border-purple-500 transition-colors"
+                            placeholder="Ingrese el monto neto"
+                            @keyup.enter="calcularIVA"
+                        >
+                    </div>
+                    <div>
+                        <label class="block text-gray-700 font-semibold mb-2">Descripción (opcional)</label>
+                        <input 
+                            v-model="descripcion" 
+                            type="text" 
+                            class="w-full px-4 py-3 border-2 border-purple-300 rounded-lg focus:outline-none focus:border-purple-500 transition-colors"
+                            placeholder="Ej: Compra de materiales"
+                            @keyup.enter="calcularIVA"
+                        >
+                    </div>
+                </div>
+
+                <button 
+                    @click="calcularIVA"
+                    :disabled="cargando || !montoNeto || montoNeto <= 0"
+                    class="w-full bg-gradient-to-r from-purple-600 to-blue-600 text-white font-bold py-4 px-6 rounded-lg transform hover:scale-105 transition-all duration-300 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                >
+                    <span v-if="!cargando">✨ Calcular IVA</span>
+                    <span v-else>⏳ Calculando...</span>
+                </button>
+
+                <!-- Resultado Inmediato -->
+                <div v-if="resultado" class="mt-6 bg-gradient-to-r from-green-50 to-blue-50 border-2 border-green-300 rounded-xl p-6 fade-in">
+                    <h3 class="text-xl font-bold text-green-700 mb-4">✅ Resultado del Cálculo</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-white rounded-lg p-4 shadow">
+                            <p class="text-sm text-gray-600">Monto Neto</p>
+                            <p class="text-2xl font-bold text-purple-600">${{ formatearNumero(resultado.monto_neto) }}</p>
+                        </div>
+                        <div class="bg-white rounded-lg p-4 shadow">
+                            <p class="text-sm text-gray-600">IVA (19%)</p>
+                            <p class="text-2xl font-bold text-blue-600">${{ formatearNumero(resultado.iva) }}</p>
+                        </div>
+                        <div class="bg-white rounded-lg p-4 shadow">
+                            <p class="text-sm text-gray-600">Monto Total</p>
+                            <p class="text-2xl font-bold text-green-600">${{ formatearNumero(resultado.monto_total) }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Estadísticas -->
+            <div v-if="estadisticas" class="bg-white rounded-2xl shadow-2xl p-8 mb-8 fade-in">
+                <h2 class="text-2xl font-bold text-purple-700 mb-6 flex items-center">
+                    <span class="bg-blue-500 text-white rounded-full w-8 h-8 flex items-center justify-center mr-3">📊</span>
+                    Estadísticas Generales
+                </h2>
+                <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+                    <div class="bg-gradient-to-br from-purple-100 to-purple-200 rounded-lg p-4 text-center">
+                        <p class="text-sm text-purple-700 font-semibold">Total Cálculos</p>
+                        <p class="text-3xl font-bold text-purple-900">{{ estadisticas.total_calculos }}</p>
+                    </div>
+                    <div class="bg-gradient-to-br from-blue-100 to-blue-200 rounded-lg p-4 text-center">
+                        <p class="text-sm text-blue-700 font-semibold">Suma Neto</p>
+                        <p class="text-xl font-bold text-blue-900">${{ formatearNumero(estadisticas.suma_neto) }}</p>
+                    </div>
+                    <div class="bg-gradient-to-br from-green-100 to-green-200 rounded-lg p-4 text-center">
+                        <p class="text-sm text-green-700 font-semibold">Suma IVA</p>
+                        <p class="text-xl font-bold text-green-900">${{ formatearNumero(estadisticas.suma_iva) }}</p>
+                    </div>
+                    <div class="bg-gradient-to-br from-yellow-100 to-yellow-200 rounded-lg p-4 text-center">
+                        <p class="text-sm text-yellow-700 font-semibold">Suma Total</p>
+                        <p class="text-xl font-bold text-yellow-900">${{ formatearNumero(estadisticas.suma_total) }}</p>
+                    </div>
+                    <div class="bg-gradient-to-br from-pink-100 to-pink-200 rounded-lg p-4 text-center">
+                        <p class="text-sm text-pink-700 font-semibold">Promedio Neto</p>
+                        <p class="text-xl font-bold text-pink-900">${{ formatearNumero(estadisticas.promedio_neto) }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Historial -->
+            <div class="bg-white rounded-2xl shadow-2xl p-8 fade-in">
+                <h2 class="text-2xl font-bold text-purple-700 mb-6 flex items-center">
+                    <span class="bg-green-500 text-white rounded-full w-8 h-8 flex items-center justify-center mr-3">📋</span>
+                    Historial de Cálculos
+                </h2>
+                
+                <div v-if="calculos.length === 0" class="text-center py-12 text-gray-500">
+                    <p class="text-xl">📭 No hay cálculos registrados aún</p>
+                    <p class="mt-2">Realiza tu primer cálculo arriba</p>
+                </div>
+
+                <div v-else class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead>
+                            <tr class="bg-gradient-to-r from-purple-100 to-blue-100">
+                                <th class="px-4 py-3 text-left text-purple-800 font-semibold">Fecha</th>
+                                <th class="px-4 py-3 text-left text-purple-800 font-semibold">Descripción</th>
+                                <th class="px-4 py-3 text-right text-purple-800 font-semibold">Monto Neto</th>
+                                <th class="px-4 py-3 text-right text-purple-800 font-semibold">IVA (19%)</th>
+                                <th class="px-4 py-3 text-right text-purple-800 font-semibold">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="calculo in calculos" :key="calculo.id" class="border-b border-gray-200 hover:bg-purple-50 transition-colors">
+                                <td class="px-4 py-3 text-sm text-gray-600">{{ formatearFecha(calculo.fecha) }}</td>
+                                <td class="px-4 py-3 text-sm text-gray-800">{{ calculo.descripcion || '—' }}</td>
+                                <td class="px-4 py-3 text-sm text-right font-semibold text-purple-700">${{ formatearNumero(calculo.monto_neto) }}</td>
+                                <td class="px-4 py-3 text-sm text-right font-semibold text-blue-700">${{ formatearNumero(calculo.iva) }}</td>
+                                <td class="px-4 py-3 text-sm text-right font-bold text-green-700">${{ formatearNumero(calculo.monto_total) }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    montoNeto: null,
+                    descripcion: '',
+                    resultado: null,
+                    calculos: [],
+                    estadisticas: null,
+                    cargando: false
+                };
+            },
+            mounted() {
+                this.cargarDatos();
+            },
+            methods: {
+                async cargarDatos() {
+                    await this.cargarCalculos();
+                    await this.cargarEstadisticas();
+                },
+                async cargarCalculos() {
+                    try {
+                        const response = await fetch('/api/calculos');
+                        const data = await response.json();
+                        this.calculos = data.calculos;
+                    } catch (error) {
+                        console.error('Error al cargar cálculos:', error);
+                    }
+                },
+                async cargarEstadisticas() {
+                    try {
+                        const response = await fetch('/api/estadisticas');
+                        this.estadisticas = await response.json();
+                    } catch (error) {
+                        console.error('Error al cargar estadísticas:', error);
+                    }
+                },
+                async calcularIVA() {
+                    if (!this.montoNeto || this.montoNeto <= 0) {
+                        alert('Por favor ingrese un monto válido');
+                        return;
+                    }
+
+                    this.cargando = true;
+                    try {
+                        const response = await fetch('/api/calcular', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                monto_neto: this.montoNeto,
+                                descripcion: this.descripcion
+                            })
+                        });
+
+                        if (response.ok) {
+                            this.resultado = await response.json();
+                            await this.cargarDatos();
+                            this.montoNeto = null;
+                            this.descripcion = '';
+                        } else {
+                            alert('Error al calcular IVA');
+                        }
+                    } catch (error) {
+                        console.error('Error:', error);
+                        alert('Error al realizar el cálculo');
+                    } finally {
+                        this.cargando = false;
+                    }
+                },
+                formatearNumero(numero) {
+                    return new Intl.NumberFormat('es-CL', {
+                        minimumFractionDigits: 0,
+                        maximumFractionDigits: 2
+                    }).format(numero);
+                },
+                formatearFecha(fecha) {
+                    if (!fecha) return '—';
+                    const d = new Date(fecha);
+                    return d.toLocaleString('es-CL', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
